@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wave Forcing — 《开源软件技术与实践》期末汇报</title>
+<style>
+@font-face { font-family: "Jersey 15"; src: url("assets/jersey-15.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "WF Pixel"; src: url("assets/wf-pixel-12.woff2") format("woff2"); font-display: block; }
+
+:root {
+  --paper: #f4f7f5;
+  --paper-2: #e9efec;
+  --card: #ffffff;
+  --ink: #07111f;
+  --ink-2: #0d1a2b;
+  --text-2: #3d4859;
+  --text-3: #647083;
+  --line: #d9e1de;
+  --line-2: #c9d3d1;
+  --teal: #168d8b;
+  --teal-ink: #0f6f6d;
+  --teal-wash: #d8efea;
+  --cyan: #20d7d0;
+  --tan: #e2b977;
+  --tan-wash: #f8eedc;
+  --coral: #c8553d;
+  --coral-wash: #fbe5df;
+  --sans: "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  --display: "Jersey 15", "PingFang SC", sans-serif;
+  --px: "WF Pixel", ui-monospace, Menlo, monospace;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'%3E%3Crect x='10' y='10' width='4' height='4' fill='%23dde4e2'/%3E%3C/svg%3E");
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  color: var(--ink);
+  background: #0b1320;
+  height: 100vh; width: 100vw;
+  overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  -webkit-font-smoothing: antialiased;
+}
+
+#deck-stage { position: relative; width: 1280px; height: 720px; transform-origin: center center; overflow: hidden; background: var(--paper); }
+
+.slide {
+  position: absolute; inset: 0;
+  width: 1280px; height: 720px;
+  padding: 38px 56px 58px;
+  background: var(--dots) var(--paper);
+  display: none; flex-direction: column;
+  overflow: hidden;
+}
+.slide.active { display: flex; }
+
+/* ---------- header / footer ---------- */
+.hd { flex-shrink: 0; margin-bottom: 20px; }
+.sec { font-family: var(--display); font-size: 27px; line-height: 1; color: var(--teal); letter-spacing: 0.02em; }
+.ttl { font-size: 31px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; margin-top: 6px; }
+.hd::after { content: ""; display: block; height: 4px; margin-top: 14px; background: repeating-linear-gradient(90deg, var(--line-2) 0 24px, transparent 24px 32px); }
+
+.ft { position: absolute; left: 56px; right: 56px; bottom: 20px; display: flex; align-items: center; justify-content: space-between; }
+.ft .brand { display: flex; align-items: center; gap: 10px; font-family: var(--px); font-size: 12px; color: var(--text-3); letter-spacing: 0.04em; }
+.ft .brand img { height: 18px; }
+.ft .pg { font-family: var(--display); font-size: 27px; line-height: 1; color: var(--ink); }
+.ft .pg span { color: var(--line-2); }
+
+/* ---------- primitives ---------- */
+.main { flex: 1; min-height: 0; display: grid; gap: 20px; }
+.box { background: var(--card); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--line-2); padding: 16px 20px; min-height: 0; }
+.box.soft { border-color: var(--line-2); box-shadow: 4px 4px 0 var(--line); }
+.box.dark { background: var(--ink); border-color: var(--ink); color: #dfe7ea; box-shadow: 6px 6px 0 var(--teal); }
+.box.teal { background: var(--teal-wash); border-color: var(--teal); box-shadow: 6px 6px 0 #a7d6cf; }
+.box.tan { background: var(--tan-wash); border-color: #b98a3e; box-shadow: 6px 6px 0 #e8d3ad; }
+.vc { display: flex; flex-direction: column; justify-content: center; }
+
+.h3 { font-size: 17px; font-weight: 800; line-height: 1.35; color: var(--ink); display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+.box.dark .h3 { color: #ffffff; }
+p, li { font-size: 15px; line-height: 1.6; color: var(--text-2); }
+.box.dark p, .box.dark li { color: #c8d3d8; }
+strong, b { color: var(--ink); font-weight: 700; }
+.box.dark strong { color: var(--cyan); }
+.hl { color: var(--teal-ink); font-weight: 700; }
+code { font-family: var(--mono); font-size: 0.88em; background: var(--paper-2); padding: 1px 5px; color: var(--ink); }
+.box.dark code { background: #16243a; color: #e6f7f5; }
+
+ul.sq { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+ul.sq li { position: relative; padding-left: 18px; }
+ul.sq li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 7px; height: 7px; background: var(--teal); }
+ul.sq.coral li::before { background: var(--coral); }
+.box.dark ul.sq li::before { background: var(--cyan); }
+
+.tag { display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; line-height: 1; padding: 5px 8px; background: var(--ink); color: #ffffff; white-space: nowrap; letter-spacing: 0.02em; }
+.tag.t { background: var(--teal); }
+.tag.o { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.tag.c { background: var(--coral); }
+.tag.y { background: #b98a3e; }
+.tag.px { font-family: var(--px); font-weight: 400; font-size: 12px; }
+
+.num { font-family: var(--display); font-size: 54px; line-height: 0.9; color: var(--ink); letter-spacing: 0.01em; white-space: nowrap; }
+.num .u { font-size: 27px; color: var(--teal); margin-left: 4px; }
+.num.t { color: var(--teal-ink); }
+.stat .lb { font-size: 14px; font-weight: 700; color: var(--ink); margin-top: 8px; }
+.stat .sb { font-size: 12.5px; color: var(--text-3); margin-top: 2px; line-height: 1.45; }
+
+/* figures */
+.fig { background: #fff; border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--line-2); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.fig .im { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #fff; }
+.fig .im.dk { background: #111111; }
+.fig .im.pp { background: var(--paper); }
+.fig img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.fig img.cover { object-fit: cover; }
+.fig .cap { flex-shrink: 0; border-top: 2px solid var(--ink); background: var(--paper); padding: 8px 12px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; justify-content: space-between; gap: 10px; line-height: 1.35; }
+.fig .cap b { color: var(--ink); }
+
+table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.t th { font-size: 12px; font-weight: 700; color: var(--text-3); text-align: right; padding: 6px 8px; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+table.t th:first-child, table.t td:first-child { text-align: left; }
+table.t td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-2); }
+table.t tr.me td { background: var(--teal-wash); color: var(--teal-ink); font-weight: 700; }
+
+.bib { font-family: var(--mono); font-size: 12px; line-height: 1.55; white-space: pre; color: #c8d3d8; }
+.bib .k { color: var(--cyan); }
+
+.strip { flex-shrink: 0; background: var(--ink); color: #dfe7ea; padding: 11px 18px; font-size: 14px; line-height: 1.5; box-shadow: 6px 6px 0 var(--teal); }
+.strip b { color: var(--cyan); }
+
+/* ---------- HUD / notes (screen only) ---------- */
+#hud { position: fixed; bottom: 14px; right: 18px; z-index: 100; display: flex; align-items: center; gap: 6px; background: rgba(7,17,31,0.88); color: #f4f7f5; padding: 6px 10px; font-size: 12px; border: 1px solid rgba(255,255,255,0.14); user-select: none; }
+#hud button { background: rgba(255,255,255,0.1); border: none; color: #f4f7f5; padding: 4px 9px; cursor: pointer; font-size: 12px; font-weight: 600; font-family: var(--sans); }
+#hud button:hover { background: rgba(255,255,255,0.22); }
+#timer-btn { font-variant-numeric: tabular-nums; min-width: 72px; color: #20d7d0 !important; }
+#progress-bar { position: fixed; top: 0; left: 0; height: 3px; background: var(--cyan); z-index: 100; transition: width 0.2s ease; }
+#notes-drawer { position: fixed; left: 18px; bottom: 14px; width: 480px; max-height: 240px; overflow-y: auto; background: rgba(7,17,31,0.95); color: #dfe7ea; border: 1px solid rgba(32,215,208,0.4); padding: 14px 16px; font-size: 13px; line-height: 1.6; z-index: 100; display: none; }
+#notes-drawer.open { display: block; }
+#notes-drawer .nh { font-family: var(--px); font-size: 12px; color: var(--cyan); margin-bottom: 6px; }
+
+@page { size: 1280px 720px; margin: 0; }
+@media print {
+  body { background: #fff; display: block; width: auto; height: auto; overflow: visible; }
+  #deck-stage { width: 1280px; height: auto; transform: none !important; overflow: visible; }
+  .slide { position: relative !important; display: flex !important; page-break-after: always; break-after: page; }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  #hud, #progress-bar, #notes-drawer { display: none !important; }
+}
+</style>
+</head>
+<body>
+<div id="progress-bar"></div>
+<div id="deck-stage">
+
+<!-- ======================= 01 COVER ======================= -->
+<section class="slide active" data-notes="【0:00 – 0:30】各位老师、同学好，我是 DENG Lab 的 Drew（Yijie Jin）。今天我以我们的开源项目 Wave Forcing 为例，讲一个 MLSys 项目从先发 Preview、被业界参考，到根据社区反馈继续演进的过程。先花三页讲清楚它解决什么问题。">
+  <div style="display:flex; align-items:center; justify-content:space-between;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <img src="assets/wf_logo_v2.svg" alt="" style="height:38px;" />
+      <span class="tag">《开源软件技术与实践》课程期末汇报</span>
+      <span class="tag o px">arXiv 2611.00859</span>
+    </div>
+    <div style="background:#fff; border:2px solid var(--ink); padding:4px 10px; box-shadow:4px 4px 0 var(--line-2);">
+      <img src="assets/sjtu_deng_lab.png" alt="SJTU DENG Lab" style="height:34px; display:block;" />
+    </div>
+  </div>
+
+  <div style="flex:1; display:grid; grid-template-columns: 1fr 300px; gap:40px; align-items:center;">
+    <div>
+      <div style="font-family:var(--px); font-size:12px; color:var(--teal); letter-spacing:0.08em;">OPEN-SOURCE CASE STUDY · 2026.08 – 2026.12</div>
+      <div style="font-family:var(--display); font-size:108px; line-height:0.9; margin-top:14px; color:var(--ink);">Wave Forcing</div>
+      <div style="font-family:var(--px); font-size:24px; line-height:1.3; margin-top:12px; color:var(--text-2);">Towards <span style="color:var(--teal);">Speed-of-Light</span> Streaming Video Generation</div>
+      <div style="font-size:26px; font-weight:800; line-height:1.4; margin-top:22px; color:var(--ink);">一个 MLSys 项目的开源复盘：<br/>从 Preview 先行开源，到听社区反馈持续演进</div>
+      <div style="display:flex; gap:22px; margin-top:20px; font-size:14px; color:var(--text-3);">
+        <span><b>汇报人</b>&nbsp; Drew (Yijie) Jin</span>
+        <span><b>团队</b>&nbsp; SJTU DENG Lab · MLSys Team</span>
+        <span><b>仓库</b>&nbsp; SJTU-DENG-Lab/WaveForcing</span>
+      </div>
+    </div>
+    <div class="box" style="padding:14px; text-align:center;">
+      <img src="assets/mascot_guide.png" alt="" style="height:240px; display:block; margin:0 auto;" />
+      <div style="font-family:var(--px); font-size:12px; color:var(--text-3); margin-top:8px;">sjtu-deng-lab.github.io/WaveForcing</div>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:20px; flex-shrink:0;">
+    <div class="box stat"><div class="num">144<span class="u">★</span></div><div class="lb">GitHub Stars</div><div class="sb">8 月 Preview 期 66 → 11 月破百</div></div>
+    <div class="box stat"><div class="num">#2</div><div class="lb">HF Daily &amp; Weekly Paper</div><div class="sb">126 upvotes · AK 推介</div></div>
+    <div class="box stat"><div class="num">134.8<span class="u">FPS</span></div><div class="lb">端到端吞吐 · 8×H200</div><div class="sb">DiT 147.6 FPS · 单卡 7.07×</div></div>
+    <div class="box stat"><div class="num">19<span class="u">天</span></div><div class="lb">早于 arXiv 获业界引用</div><div class="sb">PhysisServe → 合入 vLLM-Omni</div></div>
+  </div>
+</section>
+
+<!-- ======================= 02 WHY SPEED ======================= -->
+<section class="slide" data-notes="【0:30 – 1:30】流式视频生成，就是视频一边生成一边播放，像在线看视频时的边下边播。播放器每秒要放大约 16 帧，所以第一个要求很简单：生成必须比播放快，不然缓冲区被吃空，画面就卡住转圈。 但只快一点还不够。用户中途换了 prompt，缓冲里已经生成好的旧画面就要作废重做；生成越快，这个切换越无感，多出来的算力还能同时服务更多用户。所以第二个要求是：要快出余量。 看右边：14B 模型单卡只有 5.5 FPS，根本播不动；1.3B 单卡 19 FPS，刚过线、没有余量。用 Wave Forcing 之后，8 张卡上 14B 过了实时线，1.3B 到 134.8 FPS，是播放速度的 8 倍。">
+  <div class="hd"><div class="sec">01 / WHY SPEED</div><div class="ttl">流式视频生成：生成必须比播放快，而且要快出余量</div></div>
+  <div class="main" style="grid-template-columns: 1fr 1.08fr; grid-template-rows: 1fr auto;">
+    <div style="display:grid; grid-template-rows: auto 1fr 1fr; gap:16px; min-height:0;">
+      <div class="box" style="padding:14px 18px;">
+        <div style="display:grid; grid-template-columns: 96px 30px 1fr 30px 96px; align-items:center; text-align:center;">
+          <div style="border:2px solid var(--ink); background:var(--teal); color:#fff; padding:10px 4px; font-weight:800; font-size:15px;">生成</div>
+          <div style="font-family:var(--display); font-size:27px; color:var(--ink);">›</div>
+          <div>
+            <div style="display:flex; gap:4px; justify-content:center;">
+              <span style="width:26px;height:34px;background:var(--teal);"></span><span style="width:26px;height:34px;background:var(--teal);"></span><span style="width:26px;height:34px;background:var(--teal);"></span><span style="width:26px;height:34px;background:var(--teal);"></span><span style="width:26px;height:34px;border:2px dashed var(--line-2);"></span><span style="width:26px;height:34px;border:2px dashed var(--line-2);"></span>
+            </div>
+            <div style="font-size:12.5px; color:var(--text-3); margin-top:5px;">缓冲区（已生成、待播放）</div>
+          </div>
+          <div style="font-family:var(--display); font-size:27px; color:var(--ink);">›</div>
+          <div style="border:2px solid var(--ink); background:#fff; padding:10px 4px; font-weight:800; font-size:15px;">▶ 播放</div>
+        </div>
+        <div style="font-size:14px; color:var(--text-2); margin-top:10px; text-align:center;">就像<b>边下边播</b>：下得比播得慢，就会卡住“转圈”</div>
+      </div>
+      <div class="box vc">
+        <div class="h3"><span class="tag t">需求 1</span>播放不能卡</div>
+        <p>生成速度要一直高于播放速度（约 <b>16 FPS</b>），缓冲区才不会被吃空。</p>
+      </div>
+      <div class="box dark vc">
+        <div class="h3"><span class="tag t">需求 2</span>给 Serving 腾出空间</div>
+        <p>用户中途<strong>换 prompt</strong>，缓冲里的旧画面要作废重做——生成越快，切换越无感；多出的算力还能<strong>同时服务更多路</strong>。</p>
+      </div>
+    </div>
+    <div class="box" style="display:flex; flex-direction:column; padding:14px 18px;">
+      <div><b style="font-size:15px;">端到端生成速度（FPS）</b><span style="font-size:12px; color:var(--text-3);">　4-step · H200 · 论文 Table 4</span></div>
+      <svg viewBox="0 0 520 300" style="width:100%; flex:1; min-height:0;" font-family="PingFang SC, -apple-system, sans-serif">
+<text x="146" y="55" text-anchor="end" font-size="14" font-weight="700" fill="#07111f">14B · 单卡</text><rect x="158" y="34" width="330" height="30" fill="#e9efec"/><rect x="158" y="34" width="13.0" height="30" fill="#c8553d"/><text x="179.0" y="55" text-anchor="start" style="font-family:'Jersey 15'" font-size="24" fill="#07111f">5.5</text><text x="227.0" y="54" font-size="12.5" fill="#c8553d" font-weight="700">播不动，会卡</text><text x="146" y="121" text-anchor="end" font-size="14" font-weight="700" fill="#07111f">1.3B · 单卡</text><rect x="158" y="100" width="330" height="30" fill="#e9efec"/><rect x="158" y="100" width="44.9" height="30" fill="#b98a3e"/><text x="210.9" y="121" text-anchor="start" style="font-family:'Jersey 15'" font-size="24" fill="#07111f">19.1</text><text x="258.9" y="120" font-size="12.5" fill="#b98a3e" font-weight="700">刚过线，没有余量</text><text x="146" y="187" text-anchor="end" font-size="14" font-weight="700" fill="#07111f">14B · WF 8 卡</text><rect x="158" y="166" width="330" height="30" fill="#e9efec"/><rect x="158" y="166" width="79.0" height="30" fill="#168d8b"/><text x="245.0" y="187" text-anchor="start" style="font-family:'Jersey 15'" font-size="24" fill="#07111f">33.5</text><text x="293.0" y="186" font-size="12.5" fill="#168d8b" font-weight="700">过实时线</text><text x="146" y="253" text-anchor="end" font-size="14" font-weight="700" fill="#07111f">1.3B · WF 8 卡</text><rect x="158" y="232" width="330" height="30" fill="#e9efec"/><rect x="158" y="232" width="317.8" height="30" fill="#0f6f6d"/><text x="467.8" y="253" text-anchor="end" style="font-family:'Jersey 15'" font-size="24" fill="#ffffff">134.8</text><text x="494" y="252" font-size="12.5" fill="#0f6f6d" font-weight="700"></text>
+<line x1="195.7" y1="14" x2="195.7" y2="290" stroke="#07111f" stroke-width="2" stroke-dasharray="5 4"/>
+<rect x="193.7" y="0" width="186" height="20" fill="#07111f"/>
+<text x="201.7" y="15" font-size="12.5" font-weight="700" fill="#20d7d0">实时线 16 FPS（播放速度）</text>
+</svg>
+    </div>
+    <div class="strip" style="grid-column: 1 / -1;">一句话：<b>生成 &gt; 播放</b> 才能不卡；<b>生成 ≫ 播放</b> 才有余量去切换、去服务更多用户。</div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">02<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 03 IDEA ======================= -->
+<section class="slide" data-notes="【1:30 – 2:40】那为什么以前快不起来？生成一段视频要把它切成很多小块，每块要去噪好几步。左图是以前的做法：一块必须把所有步骤做完，下一块才能开始。用数字说：5 个步骤轮流跑，任一时刻只有 1/5 的卡在干活，10 轮只能出 2 块。 我们的想法是：后面的块不必等前面做完，只要看前面那块已经更干净一些的中间结果，就可以先开工。中间这张图里，每一行是一张卡负责一个去噪步骤，像工厂流水线：同样 10 轮出 6 块，填满后每一轮都出 1 块，5 张卡全部在干活。 关键在右边：依赖只有一个方向——后面看前面，前面从不看后面。所以不会出现“所有卡都要停下来对齐一次”的全局同步，也就是 barrier。实测 8 张卡是单卡的 7.07 倍。">
+  <div class="hd"><div class="sec">02 / CORE IDEA</div><div class="ttl">为什么以前快不起来？后面的块不必等前面做完</div></div>
+  <div class="main" style="grid-template-rows: 1fr auto;">
+    <div style="min-height:0; display:flex; align-items:center; justify-content:center;">
+      <img src="assets/cvpr/overview.svg" alt="Wavefront Schedule and Wave Parallelism" style="max-width:100%; max-height:100%; display:block;" />
+    </div>
+    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:20px;">
+      <div class="box soft" style="padding:12px 16px;"><div class="h3" style="margin-bottom:4px;"><span class="tag o">以前 · NF1C</span>任一时刻只有 1/5 的卡在干活</div><p style="font-size:14px;">一块做完才开始下一块：<b>10 轮只出 2 块</b></p></div>
+      <div class="box teal" style="padding:12px 16px;"><div class="h3" style="margin-bottom:4px;"><span class="tag t">我们 · 1F1C</span>填满后 5/5 的卡同时干活</div><p style="font-size:14px;">像工厂流水线：<b>10 轮出 6 块</b>，之后每轮 1 块</p></div>
+      <div class="box dark" style="padding:12px 16px;"><div class="h3" style="margin-bottom:4px;"><span class="tag t">关键</span>依赖只有一个方向</div><p style="font-size:14px;">后面看前面，前面从不看后面 → 没有全局同步（<strong>barrier</strong>）；8 卡实测 <strong>7.07×</strong> 单卡</p></div>
+    </div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">03<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 04 RUNTIME ======================= -->
+<section class="slide" data-notes="【2:40 – 3:40】卡之间还是要传数据，这页说明传输为什么不拖后腿。上半部分是常见做法：每一层都要等对方把数据传过来，图里的 W 就是在等，单步要 91.96 毫秒。下半部分是我们：前面干净的块要看的历史短、算得快，每算完一层就把数据提前发出去，后面的卡用到时早就到了，单步降到 78.88 毫秒，少了 14.2%。 结果：8 张 H200 端到端 134.8 FPS，是单卡的 7 倍；比常用的 Ulysses、Ring 并行最多快 2.53 倍。画质没有因此变差：VBench 81.64，Rolling Forcing 是 81.15；100 秒长视频的动态度从 36.6 提到 91.5，不会越播越僵。">
+  <div class="hd"><div class="sec">03 / NO WAITING</div><div class="ttl">卡间通信不拖后腿：K/V 提前送到，结果又快又稳</div></div>
+  <div class="main" style="grid-template-columns: 1.3fr 1fr;">
+    <div class="box" style="display:flex; flex-direction:column; gap:10px; padding:14px 16px;">
+      <div style="flex:1; min-height:0; display:flex; align-items:center; justify-content:center;">
+        <img src="assets/cvpr/overlap_crop.svg" alt="Early K/V publication" style="max-width:100%; max-height:100%; display:block;" />
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+        <div style="border-left:5px solid var(--coral); padding:4px 10px;"><b style="font-size:14px;">上：逐层同步</b><p style="font-size:13px;">每层都要等对方的 K/V（W = 等待）；单步 <b>91.96 ms</b></p></div>
+        <div style="border-left:5px solid var(--teal); padding:4px 10px;"><b style="font-size:14px;">下：提前发布</b><p style="font-size:13px;">算完一层就提前发出；单步 <b>78.88 ms（−14.2%）</b></p></div>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-rows: repeat(2, 1fr) auto; grid-template-columns: 1fr 1fr; gap:16px; min-height:0;">
+      <div class="box stat vc" style="padding:12px 16px;"><div class="num">134.8</div><div class="lb">端到端 FPS · 8×H200</div><div class="sb">单卡的 7.07 倍</div></div>
+      <div class="box stat vc" style="padding:12px 16px;"><div class="num">2.53<span class="u">×</span></div><div class="lb">vs Ulysses / Ring 并行</div><div class="sb">1.3B–14B 六个规模都领先</div></div>
+      <div class="box stat vc" style="padding:12px 16px;"><div class="num">81.64</div><div class="lb">VBench 总分</div><div class="sb">Rolling Forcing 81.15 · 质量不掉</div></div>
+      <div class="box stat vc" style="padding:12px 16px;"><div class="num t">91.45</div><div class="lb">100 s 长视频动态度</div><div class="sb">Rolling Forcing 36.63 · 不越播越僵</div></div>
+      <div class="box soft" style="grid-column: 1 / -1; padding:10px 16px;"><p style="font-size:13.5px;"><b>配套训练</b>：三阶段把模型适配到这种因果调度（已开源）；Self Forcing 系列模型也可免训练直接跑（见后文）</p></div>
+    </div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">04<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 04 TIMELINE ======================= -->
+<section class="slide" data-notes="【3:40 – 4:40】接下来是开源过程。先客观说一句：144 个 Star 不算大爆款，但在这个细分方向，数字背后的规律值得复盘。 曲线来自 GitHub API 的 star 时间戳，有明显的两波：第一波 8 月 17 日先发 Preview，首 3 天 +42，8 月共 +56；9、10 两个月只涨了 10 个，但这段时间补了训练代码、被 PhysisServe 引用；第二波 11 月 3 日正式发布，首 3 天 +61，11 月共 +73，到现在 144。另外最近 14 天仍有 739 次 clone、123 位独立克隆者，说明有人在真正下载使用。">
+  <div class="hd"><div class="sec">04 / LIFECYCLE</div><div class="ttl">开源节奏：Preview 先行，两波发布</div></div>
+  <div class="main" style="grid-template-rows: 1fr auto;">
+    <div class="box" style="padding:12px 16px 8px; display:flex; flex-direction:column;">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; font-size:12.5px; color:var(--text-3);">
+        <span><b style="font-size:14px;">GitHub 累计 Star</b>　·　数据来自 GitHub API stargazer 时间戳</span>
+        <span>近 14 天：<b>739</b> 次 clone · <b>123</b> 位独立克隆者</span>
+      </div>
+      <svg viewBox="0 0 1160 330" style="width:100%; flex:1; min-height:0;" font-family="PingFang SC, -apple-system, sans-serif"><line x1="44" y1="300.0" x2="1144" y2="300.0" stroke="#e3e9e7"/><text x="34" y="304.0" text-anchor="end" font-size="12" fill="#647083">0</text><line x1="44" y1="228.5" x2="1144" y2="228.5" stroke="#e3e9e7"/><text x="34" y="232.5" text-anchor="end" font-size="12" fill="#647083">40</text><line x1="44" y1="157.0" x2="1144" y2="157.0" stroke="#e3e9e7"/><text x="34" y="161.0" text-anchor="end" font-size="12" fill="#647083">80</text><line x1="44" y1="85.5" x2="1144" y2="85.5" stroke="#e3e9e7"/><text x="34" y="89.5" text-anchor="end" font-size="12" fill="#647083">120</text><line x1="44" y1="14.0" x2="1144" y2="14.0" stroke="#e3e9e7"/><text x="34" y="18.0" text-anchor="end" font-size="12" fill="#647083">160</text><line x1="99.8" y1="300" x2="99.8" y2="305" stroke="#07111f" stroke-width="1.5"/><text x="99.8" y="323" text-anchor="middle" style="font-family:'Jersey 15'" font-size="22" fill="#3d4859">AUG</text><line x1="235.3" y1="300" x2="235.3" y2="305" stroke="#07111f" stroke-width="1.5"/><text x="235.3" y="323" text-anchor="middle" style="font-family:'Jersey 15'" font-size="22" fill="#3d4859">SEP</text><line x1="474.4" y1="300" x2="474.4" y2="305" stroke="#07111f" stroke-width="1.5"/><text x="474.4" y="323" text-anchor="middle" style="font-family:'Jersey 15'" font-size="22" fill="#3d4859">OCT</text><line x1="721.5" y1="300" x2="721.5" y2="305" stroke="#07111f" stroke-width="1.5"/><text x="721.5" y="323" text-anchor="middle" style="font-family:'Jersey 15'" font-size="22" fill="#3d4859">NOV</text><line x1="960.7" y1="300" x2="960.7" y2="305" stroke="#07111f" stroke-width="1.5"/><text x="960.7" y="323" text-anchor="middle" style="font-family:'Jersey 15'" font-size="22" fill="#3d4859">DEC</text><path d="M44.0,300.0 L44.0,300.0 L44.0,300.0 L52.0,300.0 L52.0,300.0 L59.9,300.0 L59.9,296.4 L67.9,296.4 L67.9,296.4 L75.9,296.4 L75.9,296.4 L83.9,296.4 L83.9,294.6 L91.8,294.6 L91.8,294.6 L99.8,294.6 L99.8,292.9 L107.8,292.9 L107.8,287.5 L115.7,287.5 L115.7,239.2 L123.7,239.2 L123.7,224.9 L131.7,224.9 L131.7,212.4 L139.7,212.4 L139.7,207.1 L147.6,207.1 L147.6,207.1 L155.6,207.1 L155.6,207.1 L163.6,207.1 L163.6,205.3 L171.5,205.3 L171.5,201.7 L179.5,201.7 L179.5,201.7 L187.5,201.7 L187.5,201.7 L195.4,201.7 L195.4,201.7 L203.4,201.7 L203.4,201.7 L211.4,201.7 L211.4,201.7 L219.4,201.7 L219.4,199.9 L227.3,199.9 L227.3,199.9 L235.3,199.9 L235.3,198.1 L243.3,198.1 L243.3,196.3 L251.2,196.3 L251.2,192.8 L259.2,192.8 L259.2,191.0 L267.2,191.0 L267.2,191.0 L275.2,191.0 L275.2,191.0 L283.1,191.0 L283.1,191.0 L291.1,191.0 L291.1,191.0 L299.1,191.0 L299.1,191.0 L307.0,191.0 L307.0,191.0 L315.0,191.0 L315.0,191.0 L323.0,191.0 L323.0,191.0 L331.0,191.0 L331.0,191.0 L338.9,191.0 L338.9,191.0 L346.9,191.0 L346.9,191.0 L354.9,191.0 L354.9,191.0 L362.8,191.0 L362.8,191.0 L370.8,191.0 L370.8,189.2 L378.8,189.2 L378.8,189.2 L386.8,189.2 L386.8,189.2 L394.7,189.2 L394.7,189.2 L402.7,189.2 L402.7,189.2 L410.7,189.2 L410.7,189.2 L418.6,189.2 L418.6,189.2 L426.6,189.2 L426.6,189.2 L434.6,189.2 L434.6,189.2 L442.6,189.2 L442.6,189.2 L450.5,189.2 L450.5,189.2 L458.5,189.2 L458.5,187.4 L466.5,187.4 L466.5,185.6 L474.4,185.6 L474.4,185.6 L482.4,185.6 L482.4,185.6 L490.4,185.6 L490.4,185.6 L498.3,185.6 L498.3,185.6 L506.3,185.6 L506.3,185.6 L514.3,185.6 L514.3,185.6 L522.3,185.6 L522.3,185.6 L530.2,185.6 L530.2,185.6 L538.2,185.6 L538.2,185.6 L546.2,185.6 L546.2,185.6 L554.1,185.6 L554.1,185.6 L562.1,185.6 L562.1,185.6 L570.1,185.6 L570.1,185.6 L578.1,185.6 L578.1,185.6 L586.0,185.6 L586.0,185.6 L594.0,185.6 L594.0,185.6 L602.0,185.6 L602.0,185.6 L609.9,185.6 L609.9,185.6 L617.9,185.6 L617.9,185.6 L625.9,185.6 L625.9,185.6 L633.9,185.6 L633.9,183.8 L641.8,183.8 L641.8,183.8 L649.8,183.8 L649.8,183.8 L657.8,183.8 L657.8,183.8 L665.7,183.8 L665.7,183.8 L673.7,183.8 L673.7,183.8 L681.7,183.8 L681.7,183.8 L689.7,183.8 L689.7,182.0 L697.6,182.0 L697.6,182.0 L705.6,182.0 L705.6,182.0 L713.6,182.0 L713.6,182.0 L721.5,182.0 L721.5,182.0 L729.5,182.0 L729.5,182.0 L737.5,182.0 L737.5,115.9 L745.4,115.9 L745.4,87.3 L753.4,87.3 L753.4,73.0 L761.4,73.0 L761.4,71.2 L769.4,71.2 L769.4,69.4 L777.3,69.4 L777.3,69.4 L785.3,69.4 L785.3,64.1 L793.3,64.1 L793.3,64.1 L801.2,64.1 L801.2,64.1 L809.2,64.1 L809.2,62.3 L817.2,62.3 L817.2,60.5 L825.2,60.5 L825.2,58.7 L833.1,58.7 L833.1,58.7 L841.1,58.7 L841.1,56.9 L849.1,56.9 L849.1,55.1 L857.0,55.1 L857.0,53.3 L865.0,53.3 L865.0,53.3 L873.0,53.3 L873.0,53.3 L881.0,53.3 L881.0,53.3 L888.9,53.3 L888.9,53.3 L896.9,53.3 L896.9,53.3 L904.9,53.3 L904.9,53.3 L912.8,53.3 L912.8,53.3 L920.8,53.3 L920.8,53.3 L928.8,53.3 L928.8,53.3 L936.8,53.3 L936.8,53.3 L944.7,53.3 L944.7,53.3 L952.7,53.3 L952.7,51.5 L960.7,51.5 L960.7,48.0 L968.6,48.0 L968.6,48.0 L976.6,48.0 L976.6,48.0 L984.6,48.0 L984.6,48.0 L992.6,48.0 L992.6,48.0 L1000.5,48.0 L1000.5,48.0 L1008.5,48.0 L1008.5,46.2 L1016.5,46.2 L1016.5,46.2 L1024.4,46.2 L1024.4,44.4 L1032.4,44.4 L1032.4,44.4 L1040.4,44.4 L1040.4,44.4 L1048.3,44.4 L1048.3,44.4 L1056.3,44.4 L1056.3,44.4 L1064.3,44.4 L1064.3,44.4 L1072.3,44.4 L1072.3,44.4 L1080.2,44.4 L1080.2,44.4 L1088.2,44.4 L1088.2,42.6 L1096.2,42.6 L1096.2,42.6 L1104.1,42.6 L1104.1,42.6 L1112.1,42.6 L1112.1,42.6 L1120.1,42.6 L1120.1,42.6 L1128.1,42.6 L1128.1,42.6 L1136.0,42.6 L1136.0,42.6 L1144.0,42.6 L1144.0,42.6 L1144.0,42.6 L1144.0,300.0 Z" fill="#d8efea"/><path d="M44.0,300.0 L44.0,300.0 L44.0,300.0 L52.0,300.0 L52.0,300.0 L59.9,300.0 L59.9,296.4 L67.9,296.4 L67.9,296.4 L75.9,296.4 L75.9,296.4 L83.9,296.4 L83.9,294.6 L91.8,294.6 L91.8,294.6 L99.8,294.6 L99.8,292.9 L107.8,292.9 L107.8,287.5 L115.7,287.5 L115.7,239.2 L123.7,239.2 L123.7,224.9 L131.7,224.9 L131.7,212.4 L139.7,212.4 L139.7,207.1 L147.6,207.1 L147.6,207.1 L155.6,207.1 L155.6,207.1 L163.6,207.1 L163.6,205.3 L171.5,205.3 L171.5,201.7 L179.5,201.7 L179.5,201.7 L187.5,201.7 L187.5,201.7 L195.4,201.7 L195.4,201.7 L203.4,201.7 L203.4,201.7 L211.4,201.7 L211.4,201.7 L219.4,201.7 L219.4,199.9 L227.3,199.9 L227.3,199.9 L235.3,199.9 L235.3,198.1 L243.3,198.1 L243.3,196.3 L251.2,196.3 L251.2,192.8 L259.2,192.8 L259.2,191.0 L267.2,191.0 L267.2,191.0 L275.2,191.0 L275.2,191.0 L283.1,191.0 L283.1,191.0 L291.1,191.0 L291.1,191.0 L299.1,191.0 L299.1,191.0 L307.0,191.0 L307.0,191.0 L315.0,191.0 L315.0,191.0 L323.0,191.0 L323.0,191.0 L331.0,191.0 L331.0,191.0 L338.9,191.0 L338.9,191.0 L346.9,191.0 L346.9,191.0 L354.9,191.0 L354.9,191.0 L362.8,191.0 L362.8,191.0 L370.8,191.0 L370.8,189.2 L378.8,189.2 L378.8,189.2 L386.8,189.2 L386.8,189.2 L394.7,189.2 L394.7,189.2 L402.7,189.2 L402.7,189.2 L410.7,189.2 L410.7,189.2 L418.6,189.2 L418.6,189.2 L426.6,189.2 L426.6,189.2 L434.6,189.2 L434.6,189.2 L442.6,189.2 L442.6,189.2 L450.5,189.2 L450.5,189.2 L458.5,189.2 L458.5,187.4 L466.5,187.4 L466.5,185.6 L474.4,185.6 L474.4,185.6 L482.4,185.6 L482.4,185.6 L490.4,185.6 L490.4,185.6 L498.3,185.6 L498.3,185.6 L506.3,185.6 L506.3,185.6 L514.3,185.6 L514.3,185.6 L522.3,185.6 L522.3,185.6 L530.2,185.6 L530.2,185.6 L538.2,185.6 L538.2,185.6 L546.2,185.6 L546.2,185.6 L554.1,185.6 L554.1,185.6 L562.1,185.6 L562.1,185.6 L570.1,185.6 L570.1,185.6 L578.1,185.6 L578.1,185.6 L586.0,185.6 L586.0,185.6 L594.0,185.6 L594.0,185.6 L602.0,185.6 L602.0,185.6 L609.9,185.6 L609.9,185.6 L617.9,185.6 L617.9,185.6 L625.9,185.6 L625.9,185.6 L633.9,185.6 L633.9,183.8 L641.8,183.8 L641.8,183.8 L649.8,183.8 L649.8,183.8 L657.8,183.8 L657.8,183.8 L665.7,183.8 L665.7,183.8 L673.7,183.8 L673.7,183.8 L681.7,183.8 L681.7,183.8 L689.7,183.8 L689.7,182.0 L697.6,182.0 L697.6,182.0 L705.6,182.0 L705.6,182.0 L713.6,182.0 L713.6,182.0 L721.5,182.0 L721.5,182.0 L729.5,182.0 L729.5,182.0 L737.5,182.0 L737.5,115.9 L745.4,115.9 L745.4,87.3 L753.4,87.3 L753.4,73.0 L761.4,73.0 L761.4,71.2 L769.4,71.2 L769.4,69.4 L777.3,69.4 L777.3,69.4 L785.3,69.4 L785.3,64.1 L793.3,64.1 L793.3,64.1 L801.2,64.1 L801.2,64.1 L809.2,64.1 L809.2,62.3 L817.2,62.3 L817.2,60.5 L825.2,60.5 L825.2,58.7 L833.1,58.7 L833.1,58.7 L841.1,58.7 L841.1,56.9 L849.1,56.9 L849.1,55.1 L857.0,55.1 L857.0,53.3 L865.0,53.3 L865.0,53.3 L873.0,53.3 L873.0,53.3 L881.0,53.3 L881.0,53.3 L888.9,53.3 L888.9,53.3 L896.9,53.3 L896.9,53.3 L904.9,53.3 L904.9,53.3 L912.8,53.3 L912.8,53.3 L920.8,53.3 L920.8,53.3 L928.8,53.3 L928.8,53.3 L936.8,53.3 L936.8,53.3 L944.7,53.3 L944.7,53.3 L952.7,53.3 L952.7,51.5 L960.7,51.5 L960.7,48.0 L968.6,48.0 L968.6,48.0 L976.6,48.0 L976.6,48.0 L984.6,48.0 L984.6,48.0 L992.6,48.0 L992.6,48.0 L1000.5,48.0 L1000.5,48.0 L1008.5,48.0 L1008.5,46.2 L1016.5,46.2 L1016.5,46.2 L1024.4,46.2 L1024.4,44.4 L1032.4,44.4 L1032.4,44.4 L1040.4,44.4 L1040.4,44.4 L1048.3,44.4 L1048.3,44.4 L1056.3,44.4 L1056.3,44.4 L1064.3,44.4 L1064.3,44.4 L1072.3,44.4 L1072.3,44.4 L1080.2,44.4 L1080.2,44.4 L1088.2,44.4 L1088.2,42.6 L1096.2,42.6 L1096.2,42.6 L1104.1,42.6 L1104.1,42.6 L1112.1,42.6 L1112.1,42.6 L1120.1,42.6 L1120.1,42.6 L1128.1,42.6 L1128.1,42.6 L1136.0,42.6 L1136.0,42.6 L1144.0,42.6 L1144.0,42.6 L1144.0,42.6" fill="none" stroke="#168d8b" stroke-width="2.5"/><line x1="44" y1="300" x2="1144" y2="300" stroke="#07111f" stroke-width="2"/><rect x="110.7" y="234.2" width="10" height="10" fill="#168d8b" stroke="#fff" stroke-width="2"/><text x="137.7" y="269.2" text-anchor="start" font-size="13.5" font-weight="800" fill="#168d8b">08.17 Preview 首发</text><text x="137.7" y="286.2" text-anchor="start" font-size="12.5" fill="#647083">首日 +27</text><rect x="333.9" y="186.0" width="10" height="10" fill="#3d4859" stroke="#fff" stroke-width="2"/><line x1="338.9" y1="184.0" x2="338.9" y2="155.0" stroke="#3d4859" stroke-width="1.5" stroke-dasharray="3 3"/><text x="338.9" y="147.0" text-anchor="middle" font-size="13.5" font-weight="800" fill="#3d4859">09.14 训练代码 / 14B</text><rect x="557.1" y="180.6" width="10" height="10" fill="#3d4859" stroke="#fff" stroke-width="2"/><line x1="562.1" y1="178.6" x2="562.1" y2="149.6" stroke="#3d4859" stroke-width="1.5" stroke-dasharray="3 3"/><text x="562.1" y="141.6" text-anchor="middle" font-size="13.5" font-weight="800" fill="#3d4859">10.12 PhysisServe 引用</text><rect x="732.5" y="110.9" width="10" height="10" fill="#07111f" stroke="#fff" stroke-width="2"/><text x="723.5" y="109.9" text-anchor="end" font-size="13.5" font-weight="800" fill="#07111f">11.03 正式版 · HF #2</text><text x="723.5" y="126.9" text-anchor="end" font-size="12.5" fill="#647083">首日 +37</text><rect x="1083.2" y="37.6" width="10" height="10" fill="#0f6f6d" stroke="#fff" stroke-width="2"/><text x="1088.2" y="26.6" text-anchor="end" font-size="13.5" font-weight="800" fill="#0f6f6d">144 ★</text></svg>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:20px;">
+      <div class="box soft" style="padding:12px 16px;"><div style="display:flex; align-items:center; gap:8px;"><span class="tag t">Wave 1</span><b style="font-size:15px;">8 月 · Preview 先行</b></div><p style="font-size:13.5px; margin-top:6px;">首 3 天 <b>+42</b> · 8 月共 <b>+56</b> · 截至 10 月 <b>66</b></p></div>
+      <div class="box soft" style="padding:12px 16px;"><div style="display:flex; align-items:center; gap:8px;"><span class="tag o">沉淀</span><b style="font-size:15px;">9–10 月 · 补齐与被参考</b></div><p style="font-size:13.5px; margin-top:6px;">两个月仅 <b>+10</b>；但开源训练代码，并被 PhysisServe 引用</p></div>
+      <div class="box soft" style="padding:12px 16px;"><div style="display:flex; align-items:center; gap:8px;"><span class="tag">Wave 2</span><b style="font-size:15px;">11 月 · 正式发布</b></div><p style="font-size:13.5px; margin-top:6px;">首 3 天 <b>+61</b> · 11 月共 <b>+73</b> · 至今 <b>144</b></p></div>
+    </div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">05<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 05 AUGUST ======================= -->
+<section class="slide" data-notes="【4:40 – 5:40】这是我从 Git 历史里还原的 8 月首发主页。当时没有论文，以 DENG Lab MLSys Team 技术博客形式发布：首发前 9 天提交了 25 次，主页公开了 54 组配置的基准，首发 3 天拿到 42 个 Star。 回头看做对了几件事：代码真开源，Apache-2.0；README 用表格写清哪些已放出、哪些还在路上；主页可以交互；还有右下角这个 “Cite this blog” 的 BibTeX，下一页就会看到它的作用。">
+  <div class="hd"><div class="sec">05 / WAVE 1 · AUG 2026</div><div class="ttl">8 月首发：论文未出，代码、权重与主页先行</div></div>
+  <div class="main" style="grid-template-columns: 1.32fr 1fr;">
+    <div class="fig">
+      <div class="im pp"><img src="assets/page_aug_v1_hero.png" alt="8 月主页" /></div>
+      <div class="cap"><span><b>Project Page v1</b> · 由 Git commit <code>b320dbc</code>（08-16）离线还原</span><span class="tag t">117.7 E2E FPS</span></div>
+    </div>
+    <div style="display:grid; grid-template-rows: 1fr 1fr; gap:20px; min-height:0;">
+      <div class="box vc">
+        <div class="h3"><span class="tag t">透明预期</span>8 月 README · Release Status</div>
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:8px;">
+          <div style="border:1.5px solid var(--ink); padding:4px 8px;"><div style="font-family:var(--display); font-size:27px; line-height:1;">25</div><div style="font-size:11.5px; color:var(--text-3);">首发前 9 天提交</div></div>
+          <div style="border:1.5px solid var(--ink); padding:4px 8px;"><div style="font-family:var(--display); font-size:27px; line-height:1;">54</div><div style="font-size:11.5px; color:var(--text-3);">组公开配置基准</div></div>
+          <div style="border:1.5px solid var(--ink); padding:4px 8px;"><div style="font-family:var(--display); font-size:27px; line-height:1; color:var(--teal-ink);">+42</div><div style="font-size:11.5px; color:var(--text-3);">首发 3 天 Star</div></div>
+        </div>
+        <table class="t" style="font-size:13.5px;">
+          <tbody>
+            <tr><td>WaveRT 推理引擎（Apache-2.0）</td><td style="color:var(--teal-ink); font-weight:700;">已开源</td></tr>
+            <tr><td>交互主页 + 54 组配置基准</td><td style="color:var(--teal-ink); font-weight:700;">已上线</td></tr>
+            <tr><td>1.3B 5-step Preview 权重</td><td style="color:var(--teal-ink); font-weight:700;">HF 可下载</td></tr>
+            <tr><td>训练代码 · 4-step 权重 · arXiv</td><td style="color:#b98a3e; font-weight:700;">Coming soon</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="box dark vc">
+        <div class="h3"><span class="tag t">关键细节</span>主页内置 “Cite this blog”</div>
+        <div class="bib">@misc{denglab2026waveforcing,
+  title  = {Wave Forcing: Towards Speed-of-Light ...},
+  author = {<span class="k">{DENG Lab MLSys Team}</span>},
+  howpublished = {<span class="k">Project blog</span>}, year = {2026},
+  url = {sjtu-deng-lab.github.io/WaveForcing}
+}</div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">06<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 06 PHYSISSERVE ======================= -->
+<section class="slide" data-notes="【5:40 – 6:40】8 月首发当天，PhysisLab 的同学就说他们 Infra 负责人对 Wave Forcing 感兴趣。首发后第 56 天，也就是 10 月 12 日、比我们 arXiv 还早 19 天，PhysisServe 技术博客发布：Figure 2 把 Wave Forcing 和 StreamDiffusionV2、PhysisServe 放在一起比较三种切分方式；参考文献第 11 条引用的就是我们 8 月主页的 BibTeX。之后 PhysisServe 的实现又合入了 vLLM-Omni。我们自己体量不大，但早期开源的思路能被成熟方案参考、并间接延伸到主流推理社区，是很实在的认可。">
+  <div class="hd"><div class="sec">06 / INDUSTRY REFERENCE</div><div class="ttl">早开源的回报：被 PhysisServe 参考，并延伸到 vLLM-Omni</div></div>
+  <div class="main" style="grid-template-columns: 1.25fr 1fr;">
+    <div class="fig">
+      <div class="im"><img src="assets/physis_fig2.jpg" alt="PhysisServe Figure 2" /></div>
+      <div class="cap"><span><b>PhysisServe 技术博客 Figure 2</b>（2026-10-12）· 三种切分方式对比</span></div>
+    </div>
+    <div style="display:grid; grid-template-rows: 1fr auto; gap:20px; min-height:0;">
+      <div class="fig">
+        <div class="im"><img src="assets/physis_ref11.jpg" alt="PhysisServe Ref 11" /></div>
+        <div class="cap"><span><b>Ref [11]</b> 引用 8 月主页 BibTeX</span><span class="tag y">Accessed Oct 13</span></div>
+      </div>
+      <div class="box" style="padding:14px 18px;">
+        <div style="display:grid; grid-template-columns: 92px 1fr; gap:10px 12px; align-items:baseline;">
+          <div style="font-family:var(--display); font-size:27px; line-height:1; color:var(--teal);">08.17</div><p style="font-size:14px;">Preview 首发，PhysisLab Infra 团队当天关注</p>
+          <div style="font-family:var(--display); font-size:27px; line-height:1; color:var(--teal);">10.12</div><p style="font-size:14px;">PhysisServe 引用：首发后 <b>56 天</b>，早于我们 arXiv <b>19 天</b></p>
+          <div style="font-family:var(--display); font-size:27px; line-height:1; color:var(--ink);">→ vLLM</div><p style="font-size:14px;">PhysisServe 实现合入 <b>vLLM-Omni</b>，讨论延伸到大社区</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">07<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 07 NOVEMBER ======================= -->
+<section class="slide" data-notes="【6:40 – 7:30】11 月 3 日正式发布：主页换成像素风，加了吉祥物导览和 90 秒中英双语科普视频，同步放出 4 步和 5 步正式权重、训练数据集和训练代码。量化反馈：论文 126 个 upvote，HF 日榜、周榜都是第二；模型 15 个 like，社区搭了 2 个在线 Space，数据集下载 635 次；GitHub 首 3 天 +61，比第一波的 +42 多了 45%。">
+  <div class="hd"><div class="sec">07 / WAVE 2 · NOV 2026</div><div class="ttl">11 月正式发布：完整资产 + Hugging Face 双榜 #2</div></div>
+  <div class="main" style="grid-template-columns: 1.25fr 1fr;">
+    <div class="fig">
+      <div class="im pp"><img src="assets/page_nov_v2_hero.png" alt="11 月主页" /></div>
+      <div class="cap"><span><b>Project Page v2</b> · 像素风 + 吉祥物导览 + 90 秒双语科普视频</span></div>
+    </div>
+    <div style="display:grid; grid-template-rows: 1fr auto; gap:20px; min-height:0;">
+      <div class="fig">
+        <div class="im"><img src="assets/hf_daily2.jpg" alt="HF Daily #2" class="cover" style="object-position: top left;" /></div>
+        <div class="cap"><span><b>HF Papers</b> · Daily #2 &amp; Weekly #2</span><span class="tag t">126 upvotes</span></div>
+      </div>
+      <div class="box" style="padding:14px 18px;">
+        <div class="h3" style="font-size:15px;">发布后的量化反馈</div>
+        <ul class="sq" style="gap:5px;">
+          <li style="font-size:14px;">论文 <b>126</b> upvotes · 日榜 / 周榜均 <b>#2</b></li>
+          <li style="font-size:14px;">模型 <b>15</b> likes · <b>2</b> 个社区 Space · 数据集 <b>635</b> 次下载</li>
+          <li style="font-size:14px;">GitHub 首 3 天 <b>+61</b> Star（第一波为 +42）</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">08<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 08 DISTRIBUTION ======================= -->
+<section class="slide" data-notes="【7:30 – 8:20】传播上，它不是爆款，但能有 AK 和一些大 V 推介已经很不错：AK 私信祝贺并搭了在线 Space，@HuggingPapers 日榜推了一次、周榜帖有 2,638 次浏览，Turing Post 盘点 15 种以上 Forcing 方法时收录了我们（72 赞）。自己的渠道：X 置顶视频 5,433、小红书视频 3,636、视频号 3,036，合计约 1.2 万次浏览。最直观的对比：同样的内容，纯文字推文只有 175 次浏览，换成 90 秒动画是 5,433，差了 31 倍。">
+  <div class="hd"><div class="sec">08 / DISTRIBUTION</div><div class="ttl">传播：不是爆款，但有 AK 与大 V 推介，触达了对口同行</div></div>
+  <div class="main" style="grid-template-rows: 1fr auto;">
+    <div style="display:grid; grid-template-columns: 0.95fr 1.15fr 0.78fr; gap:20px; min-height:0;">
+      <div class="fig">
+        <div class="im dk"><img src="assets/ak_dm_space.jpg" alt="AK DM" /></div>
+        <div class="cap"><span><b>AK</b> 私信祝贺，并搭建在线 Space</span></div>
+      </div>
+      <div style="display:grid; grid-template-rows: 1fr 1fr; gap:20px; min-height:0;">
+        <div class="fig">
+          <div class="im dk"><img src="assets/hf_papers_nov3_tweet.jpg" alt="HuggingPapers" /></div>
+          <div class="cap"><span><b>@HuggingPapers</b> · 日榜推介 + 周榜帖 2,638 浏览</span></div>
+        </div>
+        <div class="fig">
+          <div class="im dk"><img src="assets/crop/turing_list.jpg" alt="Turing Post" class="cover" style="object-position: center 62%;" /></div>
+          <div class="cap"><span><b>Turing Post</b> · 15+ Forcing 方法盘点，收录 Wave Forcing</span><span style="font-size:12px; color:var(--text-3);">72 赞 · 11 转</span></div>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-rows: repeat(3, 1fr); gap:20px; min-height:0;">
+        <div class="box stat vc" style="padding:12px 16px;"><div class="num" style="font-size:54px;">5,433</div><div class="lb">X 置顶视频浏览</div><div class="sb">8 月纯文字推文 175</div></div>
+        <div class="box stat vc" style="padding:12px 16px;"><div class="num">3,636</div><div class="lb">小红书视频浏览</div><div class="sb">8 月图文 206 赞 / 209 藏</div></div>
+        <div class="box stat vc" style="padding:12px 16px;"><div class="num">3,036</div><div class="lb">微信视频号浏览</div><div class="sb">180 推荐 · 61 转发</div></div>
+      </div>
+    </div>
+    <div class="strip">量化：三个视频渠道合计约 <b>1.2 万</b>次浏览；同一内容，纯文字推文 175 → 90 秒动画 5,433（<b>31×</b>）。</div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">09<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 09 ECOSYSTEM ======================= -->
+<section class="slide" data-notes="【8:20 – 9:00】社区也开始主动参与：GitHub 上一共 6 个 issue 和 PR、3 个 fork、3 位贡献者。HF 的 Poli 和 AK 搭了在线 Space，Niels Rogge 收录到 Papers with Code；做浏览器实时视频的 Reactor 团队提交了外部 PR；还有同行建议加 NVIDIA 的 Causal-rCM 作对比。微信这边转发到了 10 多个技术群，线性资本、视频模型公司和 PhysisLab 都主动来聊过。">
+  <div class="hd"><div class="sec">09 / ECOSYSTEM</div><div class="ttl">社区开始主动参与：Issue、外部 PR 与业界联系</div></div>
+  <div class="main" style="grid-template-columns: 1.3fr 1fr;">
+    <div style="display:grid; grid-template-rows: 1fr 168px; gap:20px; min-height:0;">
+      <div class="fig">
+        <div class="im" style="background:#0d1117;"><img src="assets/gh_issues.jpg" alt="GitHub issues" class="cover" style="object-position: 30% 40%;" /></div>
+        <div class="cap"><span><b>GitHub</b> · 6 个 issue / PR · 3 forks · 3 位贡献者</span><span class="tag">739 clones / 14 天</span></div>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; min-height:0;">
+        <div class="fig"><div class="im dk"><img src="assets/crop/groups_top.jpg" alt="" class="cover" style="object-position: top;" /></div><div class="cap"><span>10+ 个技术群转发 · 线性资本</span></div></div>
+        <div class="fig"><div class="im dk"><img src="assets/crop/outreach_physis.jpg" alt="" class="cover" /></div><div class="cap"><span>视频模型公司 · PhysisLab</span></div></div>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-rows: repeat(3, 1fr); gap:20px; min-height:0;">
+      <div class="box vc"><div class="h3"><span class="tag t">HF</span>在线体验与收录</div><ul class="sq" style="gap:4px;"><li style="font-size:14px;">Poli（Issue #3）、AK 各自搭建在线 Space</li><li style="font-size:14px;">Niels Rogge（Issue #4）收录至 Papers with Code</li></ul></div>
+      <div class="box vc"><div class="h3"><span class="tag">PR #5</span>外部团队贡献集成</div><ul class="sq" style="gap:4px;"><li style="font-size:14px;">Reactor（reactor.inc）新增 <code>reactor/</code></li><li style="font-size:14px;">浏览器端实时流式 demo，待 review</li></ul></div>
+      <div class="box vc"><div class="h3"><span class="tag o">Issue #6</span>同行检验与上游交流</div><ul class="sq" style="gap:4px;"><li style="font-size:14px;">建议加入 NVIDIA Causal-rCM 长视频基线</li><li style="font-size:14px;">与 SGLang Diffusion / vLLM-Omni 社区交流</li></ul></div>
+    </div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">10<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 10 DIRECTIONS ======================= -->
+<section class="slide" data-notes="【9:00 – 10:00】这些交流里最有价值的是反馈，它直接决定了我们正在同时推进的三个方向。 第一是 Serving。有人问“FPS 要那么高干嘛”——答案就是第 2 页的余量：interactive-serving 分支已经做了常驻管线、在线换 prompt 和浏览器实时流，下一步是多路并发。 第二是 Plug-and-Play 和 Scaling。一位做过 Seedance 的同学说：不能即插即用，业务方不会为一套推理方案重新训模型。还有人问 14B 还藏得住通信吗。所以我们让已有模型免训练直接跑，同时把并行扩展到跨机 32 卡。 第三是 Render，面向交互式世界模型，让 WF 作为流式执行底座，跟随实时的控制输入生成画面，还在探索。">
+  <div class="hd"><div class="sec">10 / DIRECTIONS</div><div class="ttl">回应社区需求：三个方向同时推进</div></div>
+  <div class="main" style="grid-template-columns: repeat(3, 1fr);">
+    
+    <div class="box" style="display:flex; flex-direction:column; gap:10px; padding:16px 18px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="font-family:var(--display); font-size:54px; line-height:0.85; color:var(--teal);">01</div>
+        <span class="tag t">已有分支</span>
+      </div>
+      <div style="font-size:22px; font-weight:800; color:var(--ink); line-height:1.2;">Serving</div>
+      <div style="height:150px; flex-shrink:0;"><div class="fig" style="height:100%; border-width:1.5px; box-shadow:3px 3px 0 var(--line-2);"><div class="im dk"><img src="assets/crop/chat_150fps.jpg" alt="" class="cover" style="object-position:center 100%;" /></div></div></div>
+      <div style="font-size:12.5px; color:var(--text-3);">社区：“FPS 要那么高干嘛？”</div>
+      <ul class="sq" style="gap:6px;"><li style="font-size:14px;">把吞吐冗余变成服务能力</li><li style="font-size:14px;"><code>interactive-serving</code>：常驻管线、在线换 prompt、浏览器实时流</li><li style="font-size:14px;">下一步：多路并发调度</li></ul>
+      <div style="margin-top:auto; border-top:2px solid var(--ink); padding-top:10px; font-family:var(--px); font-size:12px; color:var(--teal-ink);">+3,298 行 · 38 项 CPU 测试 · 6 项 GPU 验收</div>
+    </div>
+    
+    <div class="box dark" style="display:flex; flex-direction:column; gap:10px; padding:16px 18px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="font-family:var(--display); font-size:54px; line-height:0.85; color:#20d7d0;">02</div>
+        <span class="tag t">数据见下页</span>
+      </div>
+      <div style="font-size:22px; font-weight:800; color:#fff; line-height:1.2;">Plug-and-Play &amp; Scaling</div>
+      <div style="height:150px; flex-shrink:0;"><div style="height:100%; background:var(--tan-wash); border:1.5px solid #b98a3e; padding:12px 14px; display:flex; flex-direction:column; justify-content:center;"><div style="font-size:11.5px; font-weight:700; color:#8a6420;">TileLang 社区 · 前 Seedance 同学（大意）</div><div style="font-size:15.5px; font-weight:800; color:var(--ink); line-height:1.45; margin-top:4px;">“不能 plug-and-play，业务方不会为一套推理范式重新训模型。”</div></div></div>
+      <div style="font-size:12.5px; color:#9fb0b8;">以及：“14B 还藏得住通信吗？”</div>
+      <ul class="sq" style="gap:6px;"><li style="font-size:14px;">Training-free：已有模型直接跑 WaveRT</li><li style="font-size:14px;">CWP + Ulysses 跨机扩展到 32 卡</li><li style="font-size:14px;">W8A8 / KV FP8 / FA3 后端</li></ul>
+      <div style="margin-top:auto; border-top:2px solid #20d7d0; padding-top:10px; font-family:var(--px); font-size:12px; color:#20d7d0;">4 个模型免训练 · 跨机 32 卡 · 14B 189.9 FPS</div>
+    </div>
+    
+    <div class="box" style="display:flex; flex-direction:column; gap:10px; padding:16px 18px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="font-family:var(--display); font-size:54px; line-height:0.85; color:var(--teal);">03</div>
+        <span class="tag o">探索中</span>
+      </div>
+      <div style="font-size:22px; font-weight:800; color:var(--ink); line-height:1.2;">Render</div>
+      <div style="height:150px; flex-shrink:0;"><div style="height:100%; border:1.5px dashed var(--line-2); background:var(--paper); display:grid; grid-template-columns: 1fr 22px 1fr 22px 1fr; align-items:center; padding:10px; gap:4px; text-align:center;">
+  <div style="background:#fff; border:1.5px solid var(--ink); padding:8px 4px; font-size:12px; font-weight:700; line-height:1.35;">实时输入<br/><span style="font-weight:400; color:var(--text-3);">相机 · 动作 · 结构</span></div>
+  <div style="font-family:var(--display); font-size:27px; color:var(--teal);">›</div>
+  <div style="background:var(--teal); color:#fff; border:1.5px solid var(--ink); padding:8px 4px; font-size:12px; font-weight:700; line-height:1.35;">WF 波前<br/><span style="font-weight:400;">流式执行</span></div>
+  <div style="font-family:var(--display); font-size:27px; color:var(--teal);">›</div>
+  <div style="background:#fff; border:1.5px solid var(--ink); padding:8px 4px; font-size:12px; font-weight:700; line-height:1.35;">连续画面<br/><span style="font-weight:400; color:var(--text-3);">生成式渲染</span></div>
+</div></div>
+      <div style="font-size:12.5px; color:var(--text-3);">面向交互式世界模型</div>
+      <ul class="sq" style="gap:6px;"><li style="font-size:14px;">WF 作为流式执行底座，跟随实时控制 / 结构输入</li><li style="font-size:14px;">要回答：新输入何时进入在飞的 chunk</li><li style="font-size:14px;">需要可交互的质量评测</li></ul>
+      <div style="margin-top:auto; border-top:2px solid var(--ink); padding-top:10px; font-family:var(--px); font-size:12px; color:var(--teal-ink);">规划阶段 · 暂无对外结果</div>
+    </div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">11<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 11 WF++ DATA ======================= -->
+<section class="slide" data-notes="【10:00 – 11:10】这是 Plug-and-Play 和 Scaling 的近期数据，还在进行中。 为什么能免训练？Self Forcing 这一系列模型，训练时为了并行和省显存，看到的历史本来就是带噪声的。所以它们其实已经会“看着不太干净的历史继续生成”，这正是我们调度需要的能力。实验上，Self Forcing、SGF、SGF+、LongLive 直接跑 WaveRT，VBench 基本不变；而 LongLive 2.0 和 Rolling Forcing 训练时去掉了这个特性，就会掉点，正好是反例。 扩展性上：单机 4 卡，我们的扩展效率 95%，同样卡数的 Ulysses 只有 78%；跨机后，14B 从 8 卡到 32 卡吞吐提升 3.1 倍，32 卡到 189.9 FPS，1.3B 在 24 卡上到 537 FPS。">
+  <div class="hd"><div class="sec">11 / WF++ · IN PROGRESS</div><div class="ttl">Plug-and-Play 与 Scaling：近期实验数据</div></div>
+  <div class="main" style="grid-template-columns: 0.92fr 1.4fr;">
+    <div class="box" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="h3" style="margin:0;"><span class="tag t">Plug-and-Play</span>为什么可以 training-free</div>
+      <p style="font-size:15px;">Self Forcing 系列为了并行、省显存，训练时的上下文<b>本来就带噪声</b>：</p>
+      <ul class="sq" style="gap:5px;">
+        <li style="font-size:14.5px;"><b>ODE Init</b>：每个块独立随机噪声等级，整段并行训练</li>
+        <li style="font-size:14.5px;"><b>DMD</b>：随机早退步数，其余块 stopgrad</li>
+      </ul>
+      <p style="font-size:15px;">→ 模型已具备“看着带噪上下文去噪”的能力，正是波前调度所需。</p>
+      <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px;">
+        <div style="font-size:12.5px; font-weight:700; color:var(--teal-ink);">直接跑 WaveRT，VBench 基本不变</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;"><span class="tag t">Self Forcing</span><span class="tag t">SGF</span><span class="tag t">SGF+</span><span class="tag t">LongLive</span></div>
+        <div style="font-size:12.5px; font-weight:700; color:var(--coral); margin-top:4px;">训练去掉了该特性 → 会掉点（消融对照）</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;"><span class="tag o" style="color:var(--coral); box-shadow: inset 0 0 0 1.5px var(--coral);">LongLive 2.0</span><span class="tag o" style="color:var(--coral); box-shadow: inset 0 0 0 1.5px var(--coral);">Rolling Forcing</span></div>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-rows: auto 1fr; gap:20px; min-height:0;">
+      <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:20px;">
+        <div class="box stat" style="padding:12px 16px;"><div class="num">189.9</div><div class="lb">14B · 32×H200（4 机）</div><div class="sb">W8A8K8 · BF16 为 152.0</div></div>
+        <div class="box stat" style="padding:12px 16px;"><div class="num">537.3</div><div class="lb">1.3B · 24×H200（4 机）</div><div class="sb">W8A8K8 · BF16 为 495.3</div></div>
+        <div class="box stat" style="padding:12px 16px;"><div class="num t">95<span class="u">%</span></div><div class="lb">CWP×4 单机扩展效率</div><div class="sb">同卡数 Ulysses 为 78%</div></div>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; min-height:0;">
+        <div class="box" style="display:flex; flex-direction:column; gap:10px;">
+          <div><b style="font-size:14.5px;">扩展效率 · 1.3B 单机 BF16</b><div style="font-size:11.5px; color:var(--text-3);">多卡 FPS ÷（单卡 36.32 × 卡数）</div></div>
+          <div style="display:grid; grid-template-columns: 88px 1fr 36px; gap:8px 8px; align-items:center;"><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; font-weight:700;">CWP ×2</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:95.9%; background:var(--teal);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; font-weight:700;color:var(--teal-ink);">96%</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; ">Ulysses ×2</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:86.5%; background:var(--line-2);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; color:var(--text-2);">87%</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; font-weight:700;">CWP ×4</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:94.8%; background:var(--teal);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; font-weight:700;color:var(--teal-ink);">95%</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; ">Ulysses ×4</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:78.1%; background:var(--line-2);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; color:var(--text-2);">78%</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; font-weight:700;">CWP ×5</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:90.0%; background:var(--teal);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; font-weight:700;color:var(--teal-ink);">90%</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; ">Ulysses ×6</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:58.8%; background:var(--line-2);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; color:var(--text-2);">59%</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; font-weight:700;">CWP4·Uly2</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:84.9%; background:#3fa9a6;"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; font-weight:700;color:var(--teal-ink);">85%</span></div>
+        </div>
+        <div class="box" style="display:flex; flex-direction:column; gap:10px;">
+          <div><b style="font-size:14.5px;">14B 跨机吞吐（FPS）</b><div style="font-size:11.5px; color:var(--text-3);">One-sided GPUDirect RDMA · H200</div></div>
+          <div style="display:grid; grid-template-columns: 96px 1fr 42px; gap:8px 8px; align-items:center;"><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; font-weight:700;">8 卡 W8A8K8</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:32.5%; background:var(--teal);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; font-weight:700;color:var(--teal-ink);">61.8</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; ">8 卡 BF16</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:26.0%; background:var(--line-2);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; color:var(--text-2);">49.4</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; font-weight:700;">16 卡 W8A8K8</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:59.8%; background:var(--teal);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; font-weight:700;color:var(--teal-ink);">113.5</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; ">16 卡 BF16</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:50.5%; background:var(--line-2);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; color:var(--text-2);">95.9</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; font-weight:700;">32 卡 W8A8K8</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:100.0%; background:var(--teal);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; font-weight:700;color:var(--teal-ink);">189.9</span><span style="font-size:12.5px; color:var(--text-2); white-space:nowrap; ">32 卡 BF16</span><div style="height:14px; background:var(--paper-2);"><div style="height:14px; width:80.0%; background:var(--line-2);"></div></div><span style="text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; color:var(--text-2);">152.0</span></div>
+          <div style="margin-top:auto; font-size:12px; color:var(--text-3);">8 → 32 卡：吞吐 3.1×（W8A8K8）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">12<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 11 REFLECTION ======================= -->
+<section class="slide" data-notes="【11:10 – 12:00】复盘一下。做得还行的：推理引擎 Apache-2.0，训练目录单独许可；有单测和 GPU 验收脚本；大模型测速用的是随机权重，论文和主页都写明了；旧资产不留死链。 还没做好的：外部 PR 和几个 issue 还没处理；仓库已经有 144 个 Star，但还没打过 release、也没有 pip 包——我们计划等 Plug-and-Play 收敛、接口稳定后发布 pip 包，让大家一行 `pip install` 就能用；依赖 Hopper、FA3 和 SGLang，上手门槛偏高，pip 包之外还会补 Docker；serving 分支还没合入主线。">
+  <div class="hd"><div class="sec">12 / RETROSPECTIVE</div><div class="ttl">坦诚复盘：做得还行的，和还没做好的</div></div>
+  <div class="main" style="grid-template-columns: 1fr 1fr; grid-template-rows: auto repeat(4, 1fr); gap:12px 20px;">
+    <div style="display:flex; align-items:center; gap:10px;"><span class="tag t">做得还行</span><span style="font-size:13px; color:var(--text-3);">开源治理与可复现</span></div>
+    <div style="display:flex; align-items:center; gap:10px;"><span class="tag c">还没做好</span><span style="font-size:13px; color:var(--text-3);">下一步要补的</span></div>
+
+    <div class="box soft vc" style="border-left:6px solid var(--teal); padding:10px 16px;"><b style="font-size:17px;">许可清晰</b><p style="font-size:15px; margin-top:2px;">推理引擎 Apache-2.0；训练目录单独学术许可</p></div>
+    <div class="box soft vc" style="border-left:6px solid var(--coral); padding:10px 16px;"><b style="font-size:17px;">外部贡献响应慢</b><p style="font-size:15px; margin-top:2px;">PR #5 与 3 个 issue 仍未处理，需要固定 review 节奏</p></div>
+
+    <div class="box soft vc" style="border-left:6px solid var(--teal); padding:10px 16px;"><b style="font-size:17px;">可验证</b><p style="font-size:15px; margin-top:2px;">CPU 单测 + 6 个 GPU 验收脚本；IPC 回收有回归测试</p></div>
+    <div class="box soft vc" style="border-left:6px solid var(--coral); padding:10px 16px;"><b style="font-size:17px;">144 Star，却还没有 Release / pip 包</b><p style="font-size:15px; margin-top:2px;">0 个 tag；Plug-and-Play 收敛后发布 pip 包（v1.0）</p></div>
+
+    <div class="box soft vc" style="border-left:6px solid var(--teal); padding:10px 16px;"><b style="font-size:17px;">如实披露边界</b><p style="font-size:15px; margin-top:2px;">3B–14B 测速用 dummy 权重，论文与主页均标明</p></div>
+    <div class="box soft vc" style="border-left:6px solid var(--coral); padding:10px 16px;"><b style="font-size:17px;">上手门槛偏高</b><p style="font-size:15px; margin-top:2px;">依赖 Hopper + FA3 + SGLang；pip 包之外再补 Docker 与精简路径</p></div>
+
+    <div class="box soft vc" style="border-left:6px solid var(--teal); padding:10px 16px;"><b style="font-size:17px;">资产不留死链</b><p style="font-size:15px; margin-top:2px;">Preview 保留并指向正式版；ModelScope 镜像</p></div>
+    <div class="box soft vc" style="border-left:6px solid var(--coral); padding:10px 16px;"><b style="font-size:17px;">Serving 未合入主线</b><p style="font-size:15px; margin-top:2px;"><code>interactive-serving</code> 仍在独立分支</p></div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">13<span> / 14</span></div></div>
+</section>
+
+<!-- ======================= 12 SUMMARY ======================= -->
+<section class="slide" data-notes="【12:00 – 12:30】三点体会，每点都有数字：早开源，首发 56 天后就被 PhysisServe 引用，比论文还早 19 天；表达要下功夫，同样的内容，文字 175 次浏览、动画 5,433 次；认真听社区反馈，它带来了三个方向：Serving 分支 3,298 行、4 个模型免训练加跨机 32 卡、以及 Render。谢谢大家，欢迎提问。">
+  <div class="hd"><div class="sec">13 / TAKEAWAYS</div><div class="ttl">三点体会</div></div>
+  <div class="main" style="grid-template-columns: 1fr 280px; grid-template-rows: 1fr auto;">
+    <div style="display:grid; grid-template-rows: repeat(3, 1fr); gap:16px; min-height:0;">
+      <div class="box vc" style="display:grid; grid-template-columns: 84px 1fr; align-items:center; padding:12px 20px;"><div class="num" style="color:var(--teal);">01</div><div><b style="font-size:21px;">早开源，先被看见</b><p style="font-size:15.5px; margin-top:4px;">Preview 首发 56 天后被 PhysisServe 引用（早于 arXiv 19 天），并延伸到 vLLM-Omni</p></div></div>
+      <div class="box vc" style="display:grid; grid-template-columns: 84px 1fr; align-items:center; padding:12px 20px;"><div class="num" style="color:var(--teal);">02</div><div><b style="font-size:21px;">表达要下功夫</b><p style="font-size:15.5px; margin-top:4px;">同一内容：文字 175 → 动画 5,433 浏览；HF 双榜 #2、AK / Turing Post 推介</p></div></div>
+      <div class="box vc" style="display:grid; grid-template-columns: 84px 1fr; align-items:center; padding:12px 20px;"><div class="num" style="color:var(--teal);">03</div><div><b style="font-size:21px;">听社区的，做易用的</b><p style="font-size:15.5px; margin-top:4px;">三个方向：Serving（+3,298 行）、免训练 4 个模型 + 跨机 32 卡、Render</p></div></div>
+    </div>
+    <div class="box" style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:14px;">
+      <img src="assets/mascot_guide.png" alt="" style="height:230px; display:block;" />
+      <div style="font-family:var(--display); font-size:54px; line-height:1; margin-top:8px;">Thanks!</div>
+      <div style="font-size:14px; color:var(--teal-ink); font-weight:700; margin-top:4px;">欢迎提问</div>
+    </div>
+    <div class="strip" style="grid-column: 1 / -1; display:grid; grid-template-columns: 1fr 1fr; gap:2px 24px; font-family:var(--mono); font-size:12.5px; white-space:nowrap;">
+      <span><b>paper</b>&nbsp; arxiv.org/abs/2611.00859</span>
+      <span><b>code</b>&nbsp;&nbsp; github.com/SJTU-DENG-Lab/WaveForcing</span>
+      <span><b>page</b>&nbsp;&nbsp; sjtu-deng-lab.github.io/WaveForcing</span>
+      <span><b>model</b>&nbsp; huggingface.co/SJTU-DENG-Lab/WaveForcing-1.3B</span>
+    </div>
+  </div>
+  <div class="ft"><div class="brand"><img src="assets/wf_logo_v2.svg" alt="" />WAVE FORCING · OPEN-SOURCE CASE STUDY</div><div class="pg">14<span> / 14</span></div></div>
+</section>
+
+</div>
+
+<div id="notes-drawer"><div class="nh">SPEAKER NOTES · 按 N 开关</div><div id="notes-text"></div></div>
+<div id="hud">
+  <button id="prev-btn" title="上一页 (←)">◀</button>
+  <span id="slide-counter" style="font-variant-numeric:tabular-nums; min-width:46px; text-align:center;">1 / 14</span>
+  <button id="next-btn" title="下一页 (→ / Space)">▶</button>
+  <button id="timer-btn" title="开始/暂停 13 分钟倒计时 (T)，双击重置">⏱ 13:00</button>
+  <button id="notes-btn" title="演讲备注 (N)">备注</button>
+  <button id="fs-btn" title="全屏 (F)">全屏</button>
+</div>
+
+<script>
+(function () {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const stage = document.getElementById('deck-stage');
+  const counter = document.getElementById('slide-counter');
+  const progress = document.getElementById('progress-bar');
+  const notesDrawer = document.getElementById('notes-drawer');
+  const notesText = document.getElementById('notes-text');
+  const timerBtn = document.getElementById('timer-btn');
+  let idx = 0;
+
+  function show(n) {
+    idx = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+    counter.textContent = `${idx + 1} / ${slides.length}`;
+    progress.style.width = `${((idx + 1) / slides.length) * 100}%`;
+    notesText.textContent = slides[idx].dataset.notes || '';
+  }
+  function fit() {
+    const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    stage.style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', fit);
+
+  const params = new URLSearchParams(location.search);
+  if (params.has('clean')) {
+    document.getElementById('hud').style.display = 'none';
+    progress.style.display = 'none';
+    document.body.style.background = '#FFFFFF';
+  }
+  fit();
+  show(Math.max(0, (parseInt(params.get('s') || '1', 10) || 1) - 1));
+
+  let remain = 13 * 60, running = false, timer = null;
+  function renderTimer() {
+    const sign = remain < 0 ? '-' : '';
+    const a = Math.abs(remain);
+    timerBtn.textContent = `⏱ ${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+    timerBtn.style.color = remain <= 60 ? '#ff7a66' : (remain <= 180 ? '#e2b977' : '#20d7d0');
+  }
+  function toggleTimer() {
+    running = !running;
+    if (running) timer = setInterval(() => { remain--; renderTimer(); }, 1000);
+    else clearInterval(timer);
+  }
+  timerBtn.addEventListener('click', toggleTimer);
+  timerBtn.addEventListener('dblclick', () => { clearInterval(timer); running = false; remain = 13 * 60; renderTimer(); });
+
+  document.getElementById('prev-btn').onclick = () => show(idx - 1);
+  document.getElementById('next-btn').onclick = () => show(idx + 1);
+  document.getElementById('notes-btn').onclick = () => notesDrawer.classList.toggle('open');
+  document.getElementById('fs-btn').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen();
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(idx + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(idx - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key.toLowerCase() === 'n') notesDrawer.classList.toggle('open');
+    else if (e.key.toLowerCase() === 't') toggleTimer();
+    else if (e.key.toLowerCase() === 'f') document.getElementById('fs-btn').click();
+  });
+})();
+</script>
+</body>
+</html>
